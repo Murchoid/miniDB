@@ -1,0 +1,3 @@
+/home/murchoid/Desktop/Dev/C-projects/MiniDb/build/CMakeFiles/miniDb.dir
+/home/murchoid/Desktop/Dev/C-projects/MiniDb/build/CMakeFiles/edit_cache.dir
+/home/murchoid/Desktop/Dev/C-projects/MiniDb/build/CMakeFiles/rebuild_cache.dir
