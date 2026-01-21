@@ -1,1 +1,0 @@
-/usr/bin/cc -Wl,--dependency-file=CMakeFiles/miniDb.dir/link.d CMakeFiles/miniDb.dir/main.c.o CMakeFiles/miniDb.dir/parser/parser.c.o CMakeFiles/miniDb.dir/miniDb/miniDb.c.o -o miniDb
