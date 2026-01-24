@@ -19,12 +19,16 @@
  * Defines all possible token types that can be produced by the tokenizer.
  */
 typedef enum {
-    TOKEN_EOF,          /**< End of file marker */
-    TOKEN_CREATE,       /**< CREATE keyword */
-    TOKEN_OPEN,         /**< OPEN keyword */
-    TOKEN_DATABASE,     /**< DATABASE keyword */
-    TOKEN_IDENTIFIER,   /**< Identifier (e.g., database name) */
-    TOKEN_UNKNOWN       /**< Unknown or unrecognized token */
+    TOKEN_EOF,              /**< End of file marker */
+    TOKEN_CREATE,           /**< CREATE keyword */
+    TOKEN_OPEN,             /**< OPEN keyword */
+    TOKEN_SELECT,           /**< SELECT keyword */
+    TOKEN_DATABASE,         /**< DATABASE keyword */
+    TOKEN_IDENTIFIER,       /**< Identifier (e.g., database name) */
+    TOKEN_LITERALSTRING,    /**< Identifier (e.g., database name) */
+    TOKEN_END_OF_STATEMENT, /**< Identifier (e.g., database name) */
+    TOKEN_UNKNOWN,          /**< Unknown or unrecognized token */
+    TOKEN_ERROR             /**< An error */
 } TokenType;
 
 /**
@@ -47,6 +51,22 @@ typedef struct {
     Token* data;        /**< Array of tokens */
     size_t len;         /**< Number of tokens currently in buffer */
     size_t cap;         /**< Capacity of the token array */
+    char *source;       /**< The source part of the token, can be good for error handling */
 } TokenBuffer;
+
+
+/** For the lexer's purposes */
+
+typedef struct
+{
+    int index;
+    int col;
+    int row;
+    int start;
+    int end;
+    int file_length;
+    char* file_source;
+    TokenBuffer tokens_buffer;
+} Lexer;
 
 #endif //TOKENIZER_H
