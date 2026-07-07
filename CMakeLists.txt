@@ -1,11 +1,18 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.15)
+project(MiniDB VERSION 0.0.1 LANGUAGES C)
 
-project(miniDb VERSION 0.1 LANGUAGES C)
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# Sources
 set(SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/main.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/miniDb.c
+    src/main.c
 )
 
-add_executable(miniDb ${SOURCES})
+set(HEADERS
+    include/Include.h
+    ./src/common/helpers.h
+)
+
+add_executable(minidb ${SOURCES} ${HEADERS})
+
+target_include_directories(minidb PRIVATE include)
