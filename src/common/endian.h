@@ -11,6 +11,9 @@
  * The important point is not whether we choose big-endian or little-endian.
  * The important point is that the file format uses one explicit byte order
  * regardless of the machine running MiniDB.
+ * 
+ * All of the functions below assume that the source is valid,
+ * the responsibility of checking source is left to the caller 
  */
 
 /*

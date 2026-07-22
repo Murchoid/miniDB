@@ -31,12 +31,15 @@ typedef struct StorageEngine {
 
     /*
      * Whether the engine has been successfully opened.
+     * 0 is closed
+     * 1 is open
      */
     int is_open;
 } StorageEngine;
 
 /*
  * Open or create a database.
+ * Returns 0 on success and -1 on failure
  */
 int storage_open(
     StorageEngine *engine,
@@ -45,6 +48,7 @@ int storage_open(
 
 /*
  * Store a key-value pair.
+ * Returns 0 on success and -1 on failure
  */
 int storage_put(
     StorageEngine *engine,
