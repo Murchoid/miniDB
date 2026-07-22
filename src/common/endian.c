@@ -16,10 +16,6 @@
  */
 void encode_u16(uint8_t *destination, uint16_t value)
 {
-    if(destination == NULL)
-    {
-        return;
-    }
     destination[0] = (uint8_t)((value >> 8) & 0xFF); // MSB
     destination[1] = (uint8_t)(value & 0xFF);
 }
@@ -33,10 +29,6 @@ uint16_t decode_u16(const uint8_t *source)
 
 void encode_u32(uint8_t *destination, uint32_t value)
 {
-    if(destination == NULL)
-    {
-        return;
-    }
 
     destination[0] = (uint8_t)(value >> (24))&0xFF;
     destination[1] = (uint8_t)(value >> (16))&0xFF;
@@ -60,10 +52,6 @@ uint32_t decode_u32(const uint8_t *source)
 
 void encode_u64(uint8_t *destination, uint64_t value)
 {
-    if(destination == NULL)
-    {
-        return;
-    }
 
     destination[0] = (uint8_t)(value >> (56))&0xFF;
     destination[1] = (uint8_t)(value >> (48))&0xFF;
