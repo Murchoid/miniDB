@@ -26,8 +26,6 @@ void page_init(
     page_header.version = MINIDB_PAGE_VERSION;
 
     page_write_header(page, &page_header);
-
-    return;
 }
 
 int page_read_header(
@@ -91,7 +89,7 @@ bool page_is_valid(const Page *page)
     }
     uint32_t magic = decode_u32(page->data + PAGE_HEADER_MAGIC_OFFSET);
     uint16_t version = decode_u16(page->data + PAGE_HEADER_VERSION_OFFSET);
-    uint16_t type = page->data[PAGE_HEADER_TYPE_OFFSET];
+    uint8_t type = page->data[PAGE_HEADER_TYPE_OFFSET];
     uint16_t free_start = decode_u16(page->data + PAGE_HEADER_FREE_START_OFFSET);
     uint16_t free_end = decode_u16(page->data + PAGE_HEADER_FREE_END_OFFSET);
     uint16_t cell_count = decode_u16(page->data + PAGE_HEADER_CELL_COUNT_OFFSET);
@@ -113,13 +111,13 @@ size_t page_contiguous_free_space(const Page *page)
 {
     if (page == NULL)
     {
-        return false;
+        return 0;
     }
 
     uint16_t free_start = decode_u16(page->data + PAGE_HEADER_FREE_START_OFFSET);
     uint16_t free_end = decode_u16(page->data + PAGE_HEADER_FREE_END_OFFSET);
 
-    if(free_start > free_end)
+    if (free_start > free_end)
     {
         return 0;
     }
@@ -158,7 +156,6 @@ int page_set_slot(
         return -1;
     }
 
-    uint16_t free_start = decode_u16(page->data + PAGE_HEADER_FREE_START_OFFSET);
     uint16_t free_end = decode_u16(page->data + PAGE_HEADER_FREE_END_OFFSET);
     uint16_t cell_count = decode_u16(page->data + PAGE_HEADER_CELL_COUNT_OFFSET);
 
@@ -166,7 +163,7 @@ int page_set_slot(
     {
         return -1;
     }
-    if (cell_offset <= free_end && cell_offset >= MINIDB_PAGE_SIZE)
+    if (cell_offset < free_end || cell_offset >= MINIDB_PAGE_SIZE)
     {
         return -1;
     }
@@ -194,7 +191,7 @@ int page_insert_cell(
     const uint8_t *cell_data,
     size_t cell_size)
 {
-    if (page == NULL || (cell_data == NULL && cell_size > 0))
+    if (page == NULL || !page_is_valid(page) || (cell_data == NULL && cell_size > 0))
     {
         return -1;
     }
@@ -211,24 +208,51 @@ int page_insert_cell(
         return -1;
     }
 
-    if (slot_index <= this_header.cell_count)
+    if (slot_index > this_header.cell_count)
     {
         return -1;
     }
 
+    if (slot_index < this_header.cell_count)
+    {
+        // 0,1,2,3
+        // insert to 1
+        // 0,1(new),2(1),3(2),4(3)
+        PageOffset this_cell_offset;
+        for (int i = this_header.cell_count - 1; i >= slot_index; i--)
+        {
+            int got_page = page_get_slot(page, i, &this_cell_offset);
+            if (got_page == -1)
+            {
+                return -1;
+            }
+
+            // update slot (move to right)
+            uint16_t slot_offset = MINIDB_PAGE_HEADER_SIZE + (i + 1) * MINIDB_SLOT_SIZE;
+            encode_u16(page->data + slot_offset, this_cell_offset);
+        }
+    }
+    uint16_t cell_offset = this_header.free_end - cell_size;
+    this_header.free_start += MINIDB_SLOT_SIZE;
+    this_header.free_end = cell_offset;
+    this_header.cell_count++;
+    int write_header = page_write_header(page, &this_header);
+    if (write_header == -1)
+    {
+        return -1;
+    }
+
+    // set slot for newly inserted slot after increamenting the count
+    int set_slot = page_set_slot(page, slot_index, cell_offset);
+    if (set_slot == -1)
+    {
+        return -1;
+    }
+
+    // write the cell data to page
     if (cell_size > 0)
     {
-        uint16_t cell_offset = this_header.free_end - cell_size;
         memcpy(page->data + cell_offset, cell_data, cell_size);
-
-        this_header.free_start += MINIDB_SLOT_SIZE;
-        this_header.free_end -= cell_size;
-        this_header.cell_count++;
-        int write_header = page_write_header(page, &this_header);
-        if (write_header == -1)
-        {
-            return -1;
-        }
     }
 
     return 0;
@@ -248,13 +272,29 @@ int page_get_cell(
     uint16_t cell_count = decode_u16(page->data + PAGE_HEADER_CELL_COUNT_OFFSET);
     if (slot_index >= cell_count)
     {
-        return false;
+        return -1;
     }
 
-    uint16_t slot_offset = slot_index + MINIDB_SLOT_SIZE * cell_count;
-    uint16_t cell_offset = decode_u16(page->data + slot_offset);
-    *cell_data_out = page->data + cell_offset; //not quite sure
-    *available_size_out = page_contiguous_free_space(page); //also not sure
+    uint16_t cell_offset;
+    int get_slot = page_get_slot(page, slot_index, &cell_offset);
+    if (get_slot == -1)
+    {
+        return -1;
+    }
+
+    PageHeader this_header;
+    int read_header = page_read_header(page, &this_header);
+    if (read_header)
+    {
+        return -1;
+    }
+    if (cell_offset < this_header.free_end || cell_offset >= MINIDB_PAGE_SIZE)
+    {
+        return -1;
+    }
+
+    *cell_data_out = page->data + cell_offset;
+    *available_size_out = MINIDB_PAGE_SIZE - cell_offset;
 
     return 0;
 }
@@ -269,13 +309,23 @@ int page_delete_cell(
     }
     uint16_t cell_count = decode_u16(page->data + PAGE_HEADER_CELL_COUNT_OFFSET);
 
-    if (slot_index > cell_count)
+    if (slot_index >= cell_count)
+    {
+        return -1;
+    }
+
+    PageHeader update_header;
+    int read_header = page_read_header(page, &update_header);
+    if (read_header == -1)
     {
         return -1;
     }
 
     // shift the remaining slots ahead of the deleted to the left
-    for (CellCount i = slot_index + 1; i >= cell_count; i--)
+    // 0,1,2,3
+    // delete 1
+    // 0,1(2),2(3)
+    for (CellCount i = slot_index + 1; i < cell_count; i++)
     {
         PageOffset this_cell_offset;
         int got_page = page_get_slot(page, i, &this_cell_offset);
@@ -290,12 +340,6 @@ int page_delete_cell(
         }
     }
 
-    PageHeader update_header;
-    int read_header = page_read_header(page, &update_header);
-    if (read_header == -1)
-    {
-        return -1;
-    }
     update_header.cell_count--;
     update_header.free_start -= MINIDB_SLOT_SIZE;
     int write_header = page_write_header(page, &update_header);
